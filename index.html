@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KOPRI INSIGHT INSTIBA</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white">
+<div id="app"></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, getDocs, addDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAnYEEGFUkN4sX2LhILME9IJu4m-HtKgJ0",
+  authDomain: "kopri-insight-instiba.firebaseapp.com",
+  projectId: "kopri-insight-instiba",
+  storageBucket: "kopri-insight-instiba.firebasestorage.app",
+  messagingSenderId: "304986405877",
+  appId: "1:304986405877:web:eeb5a07ffca0291cab7ebc"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const S = {
+  user: JSON.parse(localStorage.getItem('u')||'null'),
+  route: location.hash || '#/',
+  art: [],
+  paper: [],
+  media: [],
+};
+const go = h => location.hash = h;
+const esc = s => String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast = m => { const d = document.createElement('div'); d.className = 'fixed top-4 right-4 bg-blue-900 text-white px-4 py-2 rounded shadow-lg z-50 text-sm'; d.textContent = m; document.body.appendChild(d); setTimeout(()=>d.remove(),2000); };
+
+async function loadAll() {
+  try {
+    const a = await getDocs(collection(db, 'articles'));
+    S.art = a.docs.map(d => ({ id: d.id, ...d.data() })).sort((x,y) => (y.date||0)-(x.date||0));
+    const p = await getDocs(collection(db, 'papers'));
+    S.paper = p.docs.map(d => ({ id: d.id, ...d.data() })).sort((x,y) => (y.date||0)-(x.date||0));
+    const m = await getDocs(collection(db, 'media'));
+    S.media = m.docs.map(d => ({ id: d.id, ...d.data() })).sort((x,y) => (y.date||0)-(x.date||0));
+  } catch(e) { console.error(e); }
+}
+
+function nav() {
+  return `<header class="sticky top-0 z-50 bg-blue-900 text-white shadow">
+    <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <a href="#/" class="flex items-center gap-2"><div class="w-8 h-8 bg-yellow-400 rounded flex items-center justify-center font-bold text-blue-900">K</div><div class="font-bold text-xs sm:text-sm">KOPRI INSIGHT <span class="text-yellow-400">INSTIBA</span></div></a>
+      <div class="flex gap-1 text-xs flex-wrap">
+        <a href="#/" class="px-2 py-1 hover:bg-white/10 rounded">Beranda</a>
+        <a href="#/berita" class="px-2 py-1 hover:bg-white/10 rounded">Berita</a>
+        <a href="#/opini" class="px-2 py-1 hover:bg-white/10 rounded">Opini</a>
+        <a href="#/ekoran" class="px-2 py-1 hover:bg-white/10 rounded">E-Koran</a>
+        ${S.user ? `<a href="#/admin" class="bg-yellow-400 text-blue-900 px-2 py-1 rounded font-bold">Dashboard</a>` : `<a href="#/login" class="bg-yellow-400 text-blue-900 px-2 py-1 rounded font-bold">Login</a>`}
+      </div>
+    </div>
+  </header>`;
+}
+function card(a) {
+  return `<a href="#/${a.type}/${a.slug}" class="block bg-white rounded-xl overflow-hidden shadow-sm border">
+    <div class="aspect-video bg-blue-50">${a.cover?`<img src="${a.cover}" class="w-full h-full object-cover">`:`<div class="w-full h-full flex items-center justify-center text-blue-900/30 font-bold text-xl">KOPRI</div>`}</div>
+    <div class="p-3"><div class="text-xs text-blue-900 font-bold">${a.type==='opini'?'OPINI':'BERITA'}</div><div class="font-bold mt-1 line-clamp-2 text-sm">${esc(a.title)}</div></div>
+  </a>`;
+}
+function home() {
+  const news = S.art.filter(a=>a.type==='berita').slice(0,6);
+  const ops = S.art.filter(a=>a.type==='opini').slice(0,3);
+  return nav()+`<main>
+    <div class="bg-gradient-to-br from-blue-900 to-blue-800 text-white py-12 text-center px-4">
+      <div class="text-yellow-400 text-xs font-bold mb-2">MEDIA WAWASAN DAN PEMIKIRAN KADER</div>
+      <h1 class="text-3xl font-bold">KOPRI INSIGHT <span class="text-yellow-400">INSTIBA</span></h1>
+    </div>
+    <div class="max-w-5xl mx-auto p-4">
+      <h2 class="text-xl font-bold text-blue-900 mb-3">Berita Terbaru</h2>
+      ${news.length?`<div class="grid grid-cols-2 md:grid-cols-3 gap-3">${news.map(card).join('')}</div>`:`<p class="text-gray-500 text-sm">Belum ada berita.</p>`}
+      <h2 class="text-xl font-bold text-blue-900 mt-6 mb-3">Opini Pilihan</h2>
+      ${ops.length?`<div class="grid grid-cols-2 md:grid-cols-3 gap-3">${ops.map(card).join('')}</div>`:`<p class="text-gray-500 text-sm">Belum ada opini.</p>`}
+    </div>
+  </main><footer class="bg-blue-900 text-white text-center py-4 mt-8 text-xs">© KOPRI INSIGHT INSTIBA</footer>`;
+}
+function list(type) {
+  const items = S.art.filter(a=>a.type===type);
+  return nav()+`<main class="max-w-5xl mx-auto p-4">
+    <h1 class="text-2xl font-bold text-blue-900 mb-3">${type==='berita'?'Berita':'Opini'}</h1>
+    ${items.length?`<div class="grid grid-cols-2 md:grid-cols-3 gap-3">${items.map(card).join('')}</div>`:`<p class="text-gray-500">Belum ada.</p>`}
+  </main>`;
+}
+function detail(slug, type) {
+  const a = S.art.find(x=>x.slug===slug&&x.type===type);
+  if (!a) return nav()+`<div class="p-8 text-center">Tidak ditemukan</div>`;
+  return nav()+`<main class="max-w-2xl mx-auto p-4">
+    <h1 class="text-2xl font-bold text-blue-900 mb-2">${esc(a.title)}</h1>
+    <div class="text-xs text-gray-500 mb-4">${esc(a.author||'Redaksi')} · ${new Date(a.date).toLocaleDateString('id-ID')}</div>
+    ${a.cover?`<img src="${a.cover}" class="w-full rounded-xl mb-4">`:''}
+    <div class="prose">${a.content}</div>
+  </main>`;
+}
+function ekoran() {
+  return nav()+`<main class="max-w-5xl mx-auto p-4">
+    <h1 class="text-2xl font-bold text-blue-900 mb-3">E-Koran</h1>
+    ${S.paper.length?`<div class="grid grid-cols-2 md:grid-cols-3 gap-3">${S.paper.map(n=>`<div class="bg-white rounded-xl shadow-sm border overflow-hidden">
+      <div class="aspect-[3/4] bg-gray-100">${n.cover?`<img src="${n.cover}" class="w-full h-full object-cover">`:`<div class="w-full h-full flex items-center justify-center text-4xl">📄</div>`}</div>
+      <div class="p-3"><div class="font-bold text-sm">${esc(n.title)}</div><a href="${esc(n.pdf)}" target="_blank" class="block mt-2 bg-blue-900 text-white text-xs text-center py-1.5 rounded">Baca PDF</a></div>
+    </div>`).join('')}</div>`:`<p class="text-gray-500">Belum ada e-koran.</p>`}
+  </main>`;
+}
+function login() {
+  return `<div class="min-h-screen flex items-center justify-center bg-blue-900 p-4">
+    <div class="bg-white rounded-xl p-6 w-full max-w-sm">
+      <h1 class="text-xl font-bold text-center mb-4">ADMIN LOGIN</h1>
+      <div class="text-xs text-center text-gray-500 mb-4">admin@kopri.id / admin123</div>
+      <input id="e" value="admin@kopri.id" class="w-full border p-2 rounded mb-2 text-sm">
+      <input id="p" type="password" value="admin123" class="w-full border p-2 rounded mb-2 text-sm">
+      <button onclick="doLogin()" class="w-full bg-blue-900 text-white py-2 rounded font-bold text-sm">Masuk</button>
+      <a href="#/" class="block text-center text-xs text-blue-900 mt-4">← Beranda</a>
+    </div>
+  </div>`;
+}
+window.doLogin = () => {
+  if (document.getElementById('e').value==='admin@kopri.id' && document.getElementById('p').value==='admin123') {
+    S.user={email:'ayurahmawati329@gmail.com'}; localStorage.setItem('u', JSON.stringify(S.user)); go('#/admin');
+  } else alert('Salah email/password');
+};
+window.doLogout = () => { S.user=null; localStorage.removeItem('u'); go('#/'); };
+
+function admin() {
+  return `<div class="min-h-screen bg-gray-50">
+    <div class="bg-blue-900 text-white p-3 flex justify-between items-center"><a href="#/admin" class="font-bold text-sm">KOPRI INSIGHT INSTIBA</a>
+    <button onclick="doLogout()" class="bg-red-500/30 text-red-200 px-3 py-1 rounded text-xs">Logout</button></div>
+    <div class="p-4 max-w-3xl mx-auto">
+      <h1 class="text-xl font-bold text-blue-900 mb-3">Dashboard Admin</h1>
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <a href="#/admin/new/berita" class="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 text-center"><div class="text-2xl">📰</div><div class="font-bold text-xs mt-1">Upload Berita</div></a>
+        <a href="#/admin/new/opini" class="bg-yellow-50 border-2 border-yellow-200 rounded-xl p-4 text-center"><div class="text-2xl">✏️</div><div class="font-bold text-xs mt-1">Upload Opini</div></a>
+        <a href="#/admin/new/ekoran" class="bg-blue-50 border-2 border-blue-200 rounded-xl p-4 text-center"><div class="text-2xl">📖</div><div class="font-bold text-xs mt-1">Upload E-Koran</div></a>
+        <a href="#/admin/new/media" class="bg-yellow-50 border-2 border-yellow-200 rounded-xl p-4 text-center"><div class="text-2xl">🖼️</div><div class="font-bold text-xs mt-1">Upload Media</div></a>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm">
+        <h2 class="font-bold mb-2">Daftar Konten</h2>
+        ${S.art.length===0?`<p class="text-sm text-gray-500">Belum ada konten.</p>`:S.art.map(a=>`<div class="flex justify-between items-center py-2 border-b text-sm"><span>${esc(a.title)}</span><button onclick="delArt('${a.id}')" class="text-red-600 text-xs">Hapus</button></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+window.delArt = async id => { if(!confirm('Hapus?'))return; await deleteDoc(doc(db,'articles',id)); await loadAll(); render(); };
+
+function form(type) {
+  return `<div class="min-h-screen bg-gray-50">
+    <div class="bg-blue-900 text-white p-3"><a href="#/admin" class="font-bold text-sm">← Kembali</a></div>
+    <div class="p-4 max-w-2xl mx-auto">
+      <h1 class="text-xl font-bold text-blue-900 mb-3">Tambah ${type}</h1>
+      <input id="t" placeholder="Judul *" class="w-full border p-2 rounded mb-2 text-sm">
+      <input id="au" placeholder="Penulis" class="w-full border p-2 rounded mb-2 text-sm">
+      <input id="cv" placeholder="Link Gambar Sampul (opsional)" class="w-full border p-2 rounded mb-2 text-sm">
+      <textarea id="c" placeholder="Isi *" rows="6" class="w-full border p-2 rounded mb-2 text-sm"></textarea>
+      <button onclick="saveArt('${type}')" class="w-full bg-blue-900 text-white py-2 rounded font-bold text-sm">💾 Simpan</button>
+    </div>
+  </div>`;
+}
+window.saveArt = async type => {
+  const t=document.getElementById('t').value.trim();
+  const c=document.getElementById('c').value.trim();
+  if(!t||!c) return alert('Judul dan isi wajib diisi');
+  await addDoc(collection(db,'articles'),{ title:t, slug:t.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now(), content:'<p>'+c+'</p>', type, author:document.getElementById('au').value||'Admin', cover:document.getElementById('cv').value||'', date:Date.now() });
+  toast('Berhasil disimpan!'); await loadAll(); go('#/admin');
+};
+
+function ekoranForm() {
+  return `<div class="min-h-screen bg-gray-50">
+    <div class="bg-blue-900 text-white p-3"><a href="#/admin" class="font-bold text-sm">← Kembali</a></div>
+    <div class="p-4 max-w-xl mx-auto">
+      <h1 class="text-xl font-bold text-blue-900 mb-3">Upload E-Koran</h1>
+      <input id="et" placeholder="Judul *" class="w-full border p-2 rounded mb-2 text-sm">
+      <input id="ee" placeholder="Edisi" class="w-full border p-2 rounded mb-2 text-sm">
+      <input id="ec" placeholder="Link Sampul (opsional)" class="w-full border p-2 rounded mb-2 text-sm">
+      <input id="ep" placeholder="URL PDF *" class="w-full border p-2 rounded mb-2 text-sm">
+      <button onclick="savePaper()" class="w-full bg-blue-900 text-white py-2 rounded font-bold text-sm">💾 Simpan</button>
+    </div>
+  </div>`;
+}
+window.savePaper = async () => {
+  const t=document.getElementById('et').value.trim(); const p=document.getElementById('ep').value.trim();
+  if(!t||!p) return alert('Judul dan URL PDF wajib');
+  await addDoc(collection(db,'papers'),{ title:t, edisi:document.getElementById('ee').value, pdf:p, cover:document.getElementById('ec').value||'', date:Date.now() });
+  toast('E-Koran ditambahkan!'); await loadAll(); go('#/admin');
+};
+
+function mediaForm() {
+  return `<div class="min-h-screen bg-gray-50">
+    <div class="bg-blue-900 text-white p-3"><a href="#/admin" class="font-bold text-sm">← Kembali</a></div>
+    <div class="p-4 max-w-xl mx-auto">
+      <h1 class="text-xl font-bold text-blue-900 mb-3">Upload Media</h1>
+      <input id="mt" placeholder="Judul" class="w-full border p-2 rounded mb-2 text-sm">
+      <input id="mu" placeholder="URL Gambar/Video *" class="w-full border p-2 rounded mb-2 text-sm">
+      <button onclick="saveMedia()" class="w-full bg-blue-900 text-white py-2 rounded font-bold text-sm">💾 Simpan</button>
+    </div>
+  </div>`;
+}
+window.saveMedia = async () => {
+  const u=document.getElementById('mu').value.trim(); if(!u) return alert('URL wajib diisi');
+  await addDoc(collection(db,'media'),{ title:document.getElementById('mt').value, url:u, type:u.match(/\.mp4/)||u.match(/youtube/) ? 'video':'photo', date:Date.now() });
+  toast('Media ditambahkan!'); await loadAll(); go('#/admin');
+};
+
+function render() {
+  const h = location.hash || '#/';
+  const p = h.replace(/^#\//,'').split('/').filter(Boolean);
+  let html='';
+  if(p[0]==='login') return document.getElementById('app').innerHTML = login();
+  if(p[0]==='admin'){
+    if(!S.user) return go('#/login');
+    if(p[1]==='new'&&p[2]==='berita') html=form('berita');
+    else if(p[1]==='new'&&p[2]==='opini') html=form('opini');
+    else if(p[1]==='new'&&p[2]==='ekoran') html=ekoranForm();
+    else if(p[1]==='new'&&p[2]==='media') html=mediaForm();
+    else html=admin();
+  }
+  else if(!p.length) html=home();
+  else if(p[0]==='berita'&&p.length===1) html=list('berita');
+  else if(p[0]==='berita'&&p.length===2) html=detail(p[1],'berita');
+  else if(p[0]==='opini'&&p.length===1) html=list('opini');
+  else if(p[0]==='opini'&&p.length===2) html=detail(p[1],'opini');
+  else if(p[0]==='ekoran') html=ekoran();
+  else html=nav()+'<div class="p-8 text-center">404</div>';
+  document.getElementById('app').innerHTML = html;
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange', render);
+loadAll().then(render);
+</script>
+</body>
+</html>
